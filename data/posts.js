@@ -1,5 +1,29 @@
 window.WOLKER_POSTS = [
   {
+    "title": "超级智能体（Super Agent）调研：七家公司对“模型外壳”的路线分歧与 2027 年可能路径",
+    "slug": "super-agent-research-2026",
+    "date": "2026-12-01",
+    "categories": [
+      "AI",
+      "智能体",
+      "行业调研"
+    ],
+    "summary": "以 DeepSeek Harness、Anthropic、OpenAI、Google、阿里巴巴、腾讯、字节跳动为样本，拆解“Model + Harness = Agent”这一公式背后的技术分歧：谁运行 agent loop、谁承担上下文与状态、谁拥有执行环境，以及超级智能体可能的四条演进路径。",
+    "featured": true
+  },
+  {
+    "title": "Muse 技术架构与安全机制深度拆解：当 Meta 假定 Agent 一定会被攻破",
+    "slug": "muse-agent-architecture-security",
+    "date": "2026-10-13",
+    "categories": [
+      "AI",
+      "智能体",
+      "安全架构"
+    ],
+    "summary": "以 Meta 官方安全长文为骨架，拆解 Muse 的双信任域隔离、Sentinel 权限权威、凭证代币化与内核级污点跟踪，并标出厂商自评与批评视角的证据边界。",
+    "featured": true
+  },
+  {
     "title": "从Chat到Agent：AI范式转变与罗福莉的判断",
     "slug": "AI范式",
     "date": "2026-04-27",

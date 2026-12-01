@@ -47,11 +47,53 @@ function renderInlineMarkdown(text) {
     .replace(/`([^`]+)`/g, "<code>$1</code>");
 }
 
+function splitTableRow(line) {
+  let row = line.trim();
+  if (row.startsWith("|")) row = row.slice(1);
+  if (row.endsWith("|")) row = row.slice(0, -1);
+  return row.split("|").map((cell) => cell.trim());
+}
+
+// Returns one alignment keyword per column when the line is a GFM delimiter
+// row (`| --- | :--: |`); otherwise null, so the line is not treated as a table.
+function parseTableAlignments(line = "") {
+  if (!line.includes("-")) return null;
+  const cells = splitTableRow(line);
+  if (!cells.length) return null;
+
+  const alignments = [];
+  for (const cell of cells) {
+    const value = cell.replace(/\s+/g, "");
+    if (!/^:?-+:?$/.test(value)) return null;
+    if (value.startsWith(":") && value.endsWith(":")) alignments.push("center");
+    else if (value.endsWith(":")) alignments.push("right");
+    else if (value.startsWith(":")) alignments.push("left");
+    else alignments.push("");
+  }
+  return alignments;
+}
+
+function renderTableRows(rows, alignments, tag) {
+  return rows
+    .map((row) => {
+      const cells = splitTableRow(row);
+      const html = alignments
+        .map((align, index) => {
+          const style = align ? ` style="text-align:${align}"` : "";
+          return `<${tag}${style}>${renderInlineMarkdown(cells[index] || "")}</${tag}>`;
+        })
+        .join("");
+      return `<tr>${html}</tr>`;
+    })
+    .join("");
+}
+
 function markdownToHtml(markdown) {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const blocks = [];
   let paragraph = [];
   let listItems = [];
+  let listTag = "ul";
   let inCodeBlock = false;
   let codeBuffer = [];
 
@@ -63,8 +105,14 @@ function markdownToHtml(markdown) {
 
   function flushList() {
     if (!listItems.length) return;
-    blocks.push(`<ul>${listItems.map((item) => `<li>${renderInlineMarkdown(item)}</li>`).join("")}</ul>`);
+    blocks.push(`<${listTag}>${listItems.map((item) => `<li>${renderInlineMarkdown(item)}</li>`).join("")}</${listTag}>`);
     listItems = [];
+  }
+
+  function pushListItem(tag, content) {
+    if (listItems.length && listTag !== tag) flushList();
+    listTag = tag;
+    listItems.push(content);
   }
 
   function flushCode() {
@@ -73,7 +121,8 @@ function markdownToHtml(markdown) {
     codeBuffer = [];
   }
 
-  for (const rawLine of lines) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const rawLine = lines[lineIndex];
     const line = rawLine.trimEnd();
 
     if (line.startsWith("```")) {
@@ -96,6 +145,36 @@ function markdownToHtml(markdown) {
     if (!line.trim()) {
       flushParagraph();
       flushList();
+      continue;
+    }
+
+    // GFM table: a row followed by a delimiter row such as `| --- | :--: |`.
+    if (line.includes("|") && !/^[>#]/.test(line.trim())) {
+      const alignments = parseTableAlignments(lines[lineIndex + 1]);
+      if (alignments) {
+        flushParagraph();
+        flushList();
+
+        const headerRow = line;
+        const bodyRows = [];
+        lineIndex += 2;
+        while (lineIndex < lines.length && lines[lineIndex].trim() && lines[lineIndex].includes("|")) {
+          bodyRows.push(lines[lineIndex]);
+          lineIndex += 1;
+        }
+        lineIndex -= 1;
+
+        blocks.push(
+          `<div class="table-scroll"><table><thead>${renderTableRows([headerRow], alignments, "th")}</thead><tbody>${renderTableRows(bodyRows, alignments, "td")}</tbody></table></div>`
+        );
+        continue;
+      }
+    }
+
+    if (/^####\s+/.test(line)) {
+      flushParagraph();
+      flushList();
+      blocks.push(`<h4>${renderInlineMarkdown(line.replace(/^####\s+/, ""))}</h4>`);
       continue;
     }
 
@@ -129,7 +208,13 @@ function markdownToHtml(markdown) {
 
     if (/^-\s+/.test(line)) {
       flushParagraph();
-      listItems.push(line.replace(/^-\s+/, ""));
+      pushListItem("ul", line.replace(/^-\s+/, ""));
+      continue;
+    }
+
+    if (/^\d+[.)]\s+/.test(line)) {
+      flushParagraph();
+      pushListItem("ol", line.replace(/^\d+[.)]\s+/, ""));
       continue;
     }
 
@@ -211,7 +296,7 @@ ${tagsHtml}
           <span class="tag muted">${escHtml(post.date)}</span>
         </div>
         <p class="eyebrow">${escHtml(post.eyebrow)}</p>
-        <div>${post.html}</div>
+        <div data-markdown-content>${post.html}</div>
 
         <section class="comments-section" id="comments">
           <div class="section-heading">
